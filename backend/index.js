@@ -1,5 +1,5 @@
 const express = require("express");
-const mysql = require("mysql2");
+const { Pool } = require("pg");
 const cors = require("cors");
 const fs = require("fs");
 const path = require("path");
@@ -15,16 +15,19 @@ const ssl = process.env.DB_SSL_CA
   ? { rejectUnauthorized: false }
   : undefined;
 
-const db = mysql.createPool({
+const db = new Pool({
   host: process.env.DB_HOST || "db",
-  port: process.env.DB_PORT || 3306,
+  port: process.env.DB_PORT || 5432,
   user: process.env.DB_USER || "user",
   password: process.env.DB_PASSWORD || "userpass",
   database: process.env.DB_NAME || "craiova",
-  waitForConnections: true,
-  connectionLimit: 10,
-  charset: "utf8mb4",
+  max: 10,
   ssl
+});
+
+// An idle pooled connection dropped by the server must not crash the API.
+db.on("error", (err) => {
+  console.error("Unexpected DB error:", err.message);
 });
 
 // ✔ optional: test conexiune simplu
@@ -32,7 +35,7 @@ db.query("SELECT 1", (err) => {
   if (err) {
     console.error("DB not ready:", err.message);
   } else {
-    console.log("Connected to MySQL (pool ready)");
+    console.log("Connected to PostgreSQL (pool ready)");
   }
 });
 
@@ -53,17 +56,17 @@ app.get("/places", (req, res) => {
     INNER JOIN place_translations pt
       ON pt.id = (
         SELECT id FROM place_translations
-        WHERE place_id = p.id AND language IN (?, 'en')
-        ORDER BY language = ? DESC
+        WHERE place_id = p.id AND language IN ($1, 'en')
+        ORDER BY language = $1 DESC
         LIMIT 1
       )
     ORDER BY p.distance_m ASC
   `;
 
   // Falls back to the English translation when the requested language is missing.
-  db.query(sql, [lang, lang], (err, results) => {
+  db.query(sql, [lang], (err, results) => {
     if (err) return res.status(500).json(err);
-    res.json(results);
+    res.json(results.rows);
   });
 });
 
@@ -86,17 +89,17 @@ app.get("/events", (req, res) => {
     INNER JOIN event_translations et
       ON et.id = (
         SELECT id FROM event_translations
-        WHERE event_id = e.id AND language IN (?, 'en')
-        ORDER BY language = ? DESC
+        WHERE event_id = e.id AND language IN ($1, 'en')
+        ORDER BY language = $1 DESC
         LIMIT 1
       )
-    ORDER BY e.event_date ASC, e.event_time ASC
+    ORDER BY e.event_date ASC, e.event_time ASC NULLS FIRST
   `;
 
   // Falls back to the English translation when the requested language is missing.
-  db.query(sql, [lang, lang], (err, results) => {
+  db.query(sql, [lang], (err, results) => {
     if (err) return res.status(500).json(err);
-    res.json(results);
+    res.json(results.rows);
   });
 });
 
@@ -110,7 +113,7 @@ app.get("/restaurants", (req, res) => {
 
   db.query(sql, (err, results) => {
     if (err) return res.status(500).json(err);
-    res.json(results);
+    res.json(results.rows);
   });
 });
 
@@ -124,7 +127,7 @@ app.get("/local-businesses", (req, res) => {
 
   db.query(sql, (err, results) => {
     if (err) return res.status(500).json(err);
-    res.json(results);
+    res.json(results.rows);
   });
 });
 
@@ -140,11 +143,11 @@ app.get("/reviews", (req, res) => {
   db.query(sqlRun, (err, runResult) => {
     if (err) return res.status(500).json(err);
 
-    if (!runResult.length) {
+    if (!runResult.rows.length) {
       return res.json({ overallScore: null });
     }
 
-    const run = runResult[0];
+    const run = runResult.rows[0];
 
     const overallScore = {
       scoreNumber: run.score_number,

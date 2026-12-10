@@ -2,7 +2,7 @@
 // my own Booking.com listing (see BOOKING_URL below) so it can be shown on
 // this site. Run manually/occasionally, not scheduled or run at scale.
 const { chromium } = require("playwright");
-const mysql = require("mysql2/promise");
+const { Client } = require("pg");
 
 const BOOKING_URL =
   "https://www.booking.com/hotel/ro/shakespeare-central-apartment.html";
@@ -17,7 +17,7 @@ async function getDb({ retries = 10, delayMs = 3000 } = {}) {
 
   const config = {
     host: process.env.DB_HOST || "db",
-    port: process.env.DB_PORT || 3306,
+    port: process.env.DB_PORT || 5432,
     user: process.env.DB_USER || "user",
     password: process.env.DB_PASSWORD || "userpass",
     database: process.env.DB_NAME || "craiova",
@@ -25,8 +25,11 @@ async function getDb({ retries = 10, delayMs = 3000 } = {}) {
   };
 
   for (let attempt = 1; attempt <= retries; attempt++) {
+    // A pg Client cannot reconnect after a failed connect(), so make a new one each attempt.
+    const client = new Client(config);
     try {
-      return await mysql.createConnection(config);
+      await client.connect();
+      return client;
     } catch (err) {
       if (attempt === retries) throw err;
       console.log(
@@ -183,10 +186,11 @@ async function goToNextPage(page) {
 
 // -------------------- DB INSERTS --------------------
 async function insertScrapeRun(db, overallScore) {
-  const [result] = await db.execute(
+  const result = await db.query(
     `
     INSERT INTO scrape_runs (score_number, score_text, reviews_text)
-    VALUES (?, ?, ?)
+    VALUES ($1, $2, $3)
+    RETURNING id
   `,
     [
       overallScore?.scoreNumber?.replace(",", ".") || null,
@@ -195,7 +199,7 @@ async function insertScrapeRun(db, overallScore) {
     ]
   );
 
-  return result.insertId;
+  return result.rows[0].id;
 }
 
 async function insertReviews(db, reviews, runId) {
@@ -204,10 +208,10 @@ async function insertReviews(db, reviews, runId) {
       ? parseFloat(r.score.replace(",", "."))
       : null;
 
-    await db.execute(
+    await db.query(
       `
       INSERT INTO reviews (name, country, score, positive, negative, scrape_run_id)
-      VALUES (?, ?, ?, ?, ?, ?)
+      VALUES ($1, $2, $3, $4, $5, $6)
     `,
       [
         r.name,

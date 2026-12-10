@@ -1,12 +1,10 @@
 -- Fills in the November/December 2026 events (ids 15-21 already existed as untranslated
 -- placeholders; id 30 is new) with dates, categories and ro/en/bg/sr translations.
 -- Apply once to an existing database:
---   mysql -u <user> -p craiova < backend/migrations/add-nov-dec-2026-events.sql
+--   psql "<connection uri>" -f backend/migrations/add-nov-dec-2026-events.sql
 -- The same rows are included in backend/init.sql for fresh setups.
 
-SET NAMES utf8mb4;
-
-INSERT INTO `events` (`id`, `event_date`, `event_time`, `category`, `is_popular`, `created_at`) VALUES
+INSERT INTO "events" ("id", "event_date", "event_time", "category", "is_popular", "created_at") VALUES
 (15,'2026-11-27 00:00:00','18:00:00','spectacole',0,'2026-07-16 11:42:35'),
 (16,'2026-11-28 00:00:00','19:00:00','concerte',0,'2026-07-16 11:42:35'),
 (17,'2026-12-06 00:00:00','19:00:00','spectacole',0,'2026-07-16 11:42:35'),
@@ -15,14 +13,15 @@ INSERT INTO `events` (`id`, `event_date`, `event_time`, `category`, `is_popular`
 (20,'2026-12-19 00:00:00','20:00:00','concerte',0,'2026-07-16 11:42:35'),
 (21,'2026-12-16 00:00:00','19:00:00','concerte',0,'2026-07-16 11:42:35'),
 (30,'2026-12-14 00:00:00','19:00:00','teatru',0,'2026-10-09 00:00:00')
-ON DUPLICATE KEY UPDATE
-  `event_date` = VALUES(`event_date`),
-  `event_time` = VALUES(`event_time`),
-  `category` = VALUES(`category`);
+ON CONFLICT (id) DO UPDATE SET
+  "event_date" = EXCLUDED."event_date",
+  "event_time" = EXCLUDED."event_time",
+  "category" = EXCLUDED."category";
+SELECT setval(pg_get_serial_sequence('events', 'id'), COALESCE((SELECT MAX(id) FROM events), 0) + 1, false);
 
-DELETE FROM `event_translations` WHERE `event_id` IN (15,16,17,18,19,20,21,30);
+DELETE FROM "event_translations" WHERE "event_id" IN (15,16,17,18,19,20,21,30);
 
-INSERT INTO `event_translations` (`event_id`, `language`, `location`, `title`, `description`, `details`) VALUES
+INSERT INTO "event_translations" ("event_id", "language", "location", "title", "description", "details") VALUES
 (15,'ro','Teatrul Național Marin Sorescu','Stand-up Comedy cu Micutzu, Geo Adrian și George Dumitru – „Atenție, vin urșii!”','Micutzu, Geo Adrian, George Dumitru și Alex Ioniță revin după turneul de primăvară care a ridicat standardele de stand-up la cote maxime de râs.','https://zilesinopti.ro/evenimente/stand-up-comedy-cu-micutzu-geo-adrian-si-george-dumitru-atentie-vin-ursii-ora-1800/'),
 (15,'en','Marin Sorescu National Theatre','Stand-up Comedy with Micutzu, Geo Adrian and George Dumitru – "Watch Out, the Bears Are Coming!"','Micutzu, Geo Adrian, George Dumitru and Alex Ioniță are back after their spring tour, which raised the bar for stand-up to record levels of laughter.','https://zilesinopti.ro/evenimente/stand-up-comedy-cu-micutzu-geo-adrian-si-george-dumitru-atentie-vin-ursii-ora-1800/'),
 (15,'bg','Национален театър „Марин Сореску“','Стендъп комедия с Микуцу, Джео Адриан и Джордж Думитру – „Внимание, идват мечките!“','Микуцу, Джео Адриан, Джордж Думитру и Алекс Йонице се завръщат след пролетното си турне, което вдигна летвата на стендъп комедията до рекордни нива на смях.','https://zilesinopti.ro/evenimente/stand-up-comedy-cu-micutzu-geo-adrian-si-george-dumitru-atentie-vin-ursii-ora-1800/'),
@@ -55,3 +54,4 @@ INSERT INTO `event_translations` (`event_id`, `language`, `location`, `title`, `
 (30,'en','Marin Sorescu National Theatre','Jonah','An encounter with one of the most powerful texts of Romanian drama, in an interpretation that turns the stage into a space of questions, searching and meeting oneself.','https://zilesinopti.ro/evenimente/iona-craiova/'),
 (30,'bg','Национален театър „Марин Сореску“','Йона','Среща с един от най-силните текстове на румънската драматургия, в интерпретация, която превръща сцената в пространство на въпроси, търсене и среща със самия себе си.','https://zilesinopti.ro/evenimente/iona-craiova/'),
 (30,'sr','Narodno pozorište „Marin Sorescu“','Jona','Susret sa jednim od najsnažnijih tekstova rumunske dramaturgije, u tumačenju koje scenu pretvara u prostor pitanja, traganja i susreta sa samim sobom.','https://zilesinopti.ro/evenimente/iona-craiova/');
+SELECT setval(pg_get_serial_sequence('event_translations', 'id'), COALESCE((SELECT MAX(id) FROM event_translations), 0) + 1, false);

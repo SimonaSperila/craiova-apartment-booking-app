@@ -7,10 +7,10 @@ The project is split into five services, all wired together with Docker Compose:
 | Service    | Description                                                        | Tech |
 |------------|---------------------------------------------------------------------|------|
 | `frontend` | React SPA served by nginx in production                             | React 18, Vite, React Router, i18next |
-| `backend`  | REST API for places, events, restaurants, local businesses and reviews | Express, MySQL2 |
-| `db`       | Relational database storing places, events, translations, and scraped reviews | MySQL 8 |
+| `backend`  | REST API for places, events, restaurants, local businesses and reviews | Express, node-postgres (`pg`) |
+| `db`       | Relational database storing places, events, translations, and scraped reviews | PostgreSQL 17 |
 | `scraper`  | Headless-browser job that scrapes guest reviews from Booking.com     | Playwright |
-| `backup`   | Sidecar that periodically dumps the database to `./backups`          | MySQL 8 (mysqldump) |
+| `backup`   | Sidecar that periodically dumps the database to `./backups`          | PostgreSQL 17 (pg_dump) |
 
 ## Features
 
@@ -28,9 +28,10 @@ The project is split into five services, all wired together with Docker Compose:
 │   └── vercel.json       SPA rewrites for Vercel
 ├── backend/              Express API
 │   ├── init.sql          Database schema + seed data
-│   └── migrations/       SQL scripts for updating an existing database
+│   ├── migrations/       SQL scripts for updating an existing database
+│   └── scripts/          mysql-dump-to-postgres.js (one-off MySQL → PostgreSQL converter)
 ├── scraper/              Playwright script that scrapes Booking.com reviews
-├── backups/              Generated MySQL dumps (created by the backup service)
+├── backups/              Generated PostgreSQL dumps (created by the backup service)
 ├── docs/                 Screenshots
 ├── .github/workflows/    CI tests and scheduled scraping
 ├── render.yaml           Render blueprint for the backend
@@ -61,25 +62,24 @@ The project is split into five services, all wired together with Docker Compose:
    - Frontend: [http://localhost:8080](http://localhost:8080)
    - Backend API: [http://localhost:3000](http://localhost:3000)
 
-The `db` service seeds itself from `backend/init.sql` on first run. The `backup` service waits for MySQL to be ready and then dumps the `craiova` database to `./backups` every hour. The `scraper` service scrapes Booking.com reviews and stores them in the database on startup.
+The `db` service seeds itself from `backend/init.sql` on first run. The `backup` service waits for PostgreSQL to be ready and then dumps the `craiova` database to `./backups` every hour. The `scraper` service scrapes Booking.com reviews and stores them in the database on startup.
 
 ## Environment variables
 
 Defined in `.env` (see `.env.example`):
 
-| Variable              | Description                        |
-|-----------------------|-------------------------------------|
-| `MYSQL_ROOT_PASSWORD` | Root password for the MySQL server  |
-| `MYSQL_DATABASE`      | Database name (`craiova`)           |
-| `MYSQL_USER`          | Application database user           |
-| `MYSQL_PASSWORD`      | Password for the application user   |
+| Variable            | Description                        |
+|---------------------|-------------------------------------|
+| `POSTGRES_DB`       | Database name (`craiova`)           |
+| `POSTGRES_USER`     | Application database user           |
+| `POSTGRES_PASSWORD` | Password for the application user   |
 
 The backend and scraper read their database connection from these variables (Docker Compose sets them automatically):
 
 | Variable      | Description                                         | Default   |
 |---------------|-----------------------------------------------------|-----------|
-| `DB_HOST`     | MySQL host                                          | `db`      |
-| `DB_PORT`     | MySQL port                                          | `3306`    |
+| `DB_HOST`     | PostgreSQL host                                     | `db`      |
+| `DB_PORT`     | PostgreSQL port                                     | `5432`    |
 | `DB_USER`     | Database user                                       | `user`    |
 | `DB_PASSWORD` | Database password                                   | `userpass`|
 | `DB_NAME`     | Database name                                       | `craiova` |
@@ -109,7 +109,7 @@ npm install
 node index.js
 ```
 
-Requires a running MySQL instance reachable via the `DB_*` environment variables above.
+Requires a running PostgreSQL instance reachable via the `DB_*` environment variables above.
 
 ### Scraper
 
@@ -160,7 +160,17 @@ The backend exposes:
 `init.sql` is only applied when the database is first created. To update an existing database, run the relevant scripts from [`backend/migrations/`](backend/migrations/), e.g.:
 
 ```bash
-mysql -u <user> -p craiova < backend/migrations/add-bg-sr-translations.sql
+psql "<connection uri>" -f backend/migrations/add-bg-sr-translations.sql
+```
+
+### Moving data from MySQL
+
+The database used to be MySQL. [`backend/scripts/mysql-dump-to-postgres.js`](backend/scripts/mysql-dump-to-postgres.js) turns a mysqldump of it into a PostgreSQL script (schema + data) that recreates every table:
+
+```bash
+mysqldump --no-create-info --skip-extended-insert -h <host> -P <port> -u <user> -p <database> > live.sql
+node backend/scripts/mysql-dump-to-postgres.js live.sql > live.pg.sql
+psql "<postgres connection uri>" -f live.pg.sql
 ```
 
 ## Deployment (free hosting)
@@ -169,5 +179,5 @@ This is one way to host a public, read-only demo of the site for free:
 
 - **Frontend → [Vercel](https://vercel.com)**: import the repo, set the project root to `frontend/`. Vercel auto-detects Vite (`npm run build`, output `dist/`). Add an environment variable `VITE_API_URL` pointing at your deployed backend URL (e.g. `https://your-backend.onrender.com`). `frontend/vercel.json` rewrites all paths to `index.html` so client-side routes like `/en/apartment` work on refresh.
 - **Backend → [Render](https://render.com)**: either deploy the [`render.yaml`](render.yaml) blueprint, or create a Web Service manually with root directory `backend/`, build command `npm install`, start command `node index.js`. Render sets `PORT` automatically; the app already reads `process.env.PORT`. Set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` to match your database, plus `DB_SSL=true` (or `DB_SSL_CA` with a CA certificate) if your database requires SSL.
-- **Database → any free MySQL host** (e.g. [Aiven](https://aiven.io) or [Clever Cloud](https://www.clever-cloud.com)): create a MySQL instance, then load the schema/seed data by running `backend/init.sql` against it (e.g. `mysql -h <host> -P <port> -u <user> -p <database> < backend/init.sql`).
+- **Database → any free PostgreSQL host** (e.g. [Aiven](https://aiven.io)'s free PostgreSQL plan): create a PostgreSQL instance, then load the schema/seed data by running `backend/init.sql` against it (e.g. `psql "<connection uri>" -f backend/init.sql`).
 - The **scraper** is not deployed as a service — the scheduled GitHub Actions workflow runs it against the live database (configure the `DB_*` repository secrets), or you can run it locally pointed at the live database via env vars.
