@@ -55,9 +55,11 @@ CREATE TABLE places (
   id SERIAL PRIMARY KEY,
   distance_m integer,
   google_maps_url varchar(500),
+  latitude numeric(10,8),
+  longitude numeric(11,8),
   image varchar(255),
-  show_on_homepage smallint NOT NULL DEFAULT 0,
-  created_at timestamp DEFAULT CURRENT_TIMESTAMP
+  created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+  show_on_homepage smallint NOT NULL DEFAULT 0
 );
 
 CREATE TABLE restaurants (
