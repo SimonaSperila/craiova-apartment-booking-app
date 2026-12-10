@@ -1,11 +1,9 @@
 -- Adds Bulgarian (bg) and Serbian (sr, Latin script) translations for places and events.
 -- Apply once to an existing database:
---   mysql -u <user> -p craiova < backend/migrations/add-bg-sr-translations.sql
+--   psql "<connection uri>" -f backend/migrations/add-bg-sr-translations.sql
 -- The same rows are included in backend/init.sql for fresh setups.
 
-SET NAMES utf8mb4;
-
-INSERT INTO `place_translations` (`place_id`, `language`, `name`, `description`) VALUES
+INSERT INTO "place_translations" ("place_id", "language", "name", "description") VALUES
 (1,'bg','Национален театър „Марин Сореску“','Основан през 1850 г., театърът носи името на изтъкнатия деец на културата и писател с международна известност Марин Сореску, получено в годините след Революцията от 1989 г.'),
 (1,'sr','Narodno pozorište „Marin Sorescu“','Osnovano 1850. godine, pozorište u godinama nakon Revolucije 1989. dobilo je ime po Marinu Soreskuu, kulturnom stvaraocu i piscu svetskog glasa.'),
 (3,'bg','Старият град','Очарователни тесни улички, исторически сгради и уютни тераси.'),
@@ -32,8 +30,9 @@ INSERT INTO `place_translations` (`place_id`, `language`, `name`, `description`)
 (13,'sr','Pedagoški park','Mirna zelena oaza u kojoj žive paunovi, idealna za šetnje na otvorenom.'),
 (14,'bg','Младежки парк','Най-големият парк за отдих в града, с езеро, спортни площадки и детски площадки.'),
 (14,'sr','Park mladosti','Najveći rekreativni park u gradu, sa jezerom, sportskim terenima i dečjim igralištima.');
+SELECT setval(pg_get_serial_sequence('place_translations', 'id'), COALESCE((SELECT MAX(id) FROM place_translations), 0) + 1, false);
 
-INSERT INTO `event_translations` (`event_id`, `language`, `location`, `title`, `description`, `details`) VALUES
+INSERT INTO "event_translations" ("event_id", "language", "location", "title", "description", "details") VALUES
 (5,'bg','Кино „Патрия“, Крайова','Trooper','Trooper отбелязва 30 години на сцената с голямо юбилейно турне, което ще премине през не по-малко от 28 града.','https://zilesinopti.ro/evenimente/trooper-cinema-patria-craiova-2/'),
 (5,'sr','Bioskop „Patria“, Krajova','Trooper','Trooper obeležava 30 godina rada velikom jubilarnom turnejom koja će obuhvatiti čak 28 gradova.','https://zilesinopti.ro/evenimente/trooper-cinema-patria-craiova-2/'),
 (6,'bg','Национален театър „Марин Сореску“','Визионерите','Пазете мозъка си активен, ума си ясен и живота си в собствените си ръце. Живеем живота, който умът и мозъкът ни могат да поддържат.','https://zilesinopti.ro/evenimente/vizionarii-teatrul-national-craiova/'),
@@ -70,3 +69,4 @@ INSERT INTO `event_translations` (`event_id`, `language`, `location`, `title`, `
 (28,'sr','Trg „Mihai Viteazul“','Urban Playfield','Krajova, hajde da se igramo! Grad se pretvara u pravo igralište za celu porodicu, sa dva dana punih pokreta, dobrog raspoloženja i sportskih aktivnosti za sve uzraste. Održava se 19–20. septembra.',NULL),
 (29,'bg','Многофункционална зала „Поливалента“','IntenCity Festival – 5-о издание','Крайова отново ще вибрира! Тазгодишното издание подготвя една съвсем специална среща – Puya Urban Simfonic на сцената на зала „Поливалента“ в Крайова. Провежда се на 25–26 септември.',NULL),
 (29,'sr','Polivalentna dvorana','IntenCity Festival – 5. izdanje','Krajova će ponovo vibrirati! Ovogodišnje izdanje donosi sasvim poseban susret – Puya Urban Simfonic na sceni Polivalentne dvorane u Krajovi. Održava se 25–26. septembra.',NULL);
+SELECT setval(pg_get_serial_sequence('event_translations', 'id'), COALESCE((SELECT MAX(id) FROM event_translations), 0) + 1, false);
