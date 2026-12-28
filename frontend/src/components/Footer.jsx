@@ -20,7 +20,7 @@ function Footer() {
                         <p><FontAwesomeIcon icon={faEnvelope} /> <a href="mailto:shakespeare.central.apartment@gmail.com">shakespeare.central.apartment@gmail.com</a></p>
                     </div>
                     <div className="social-media">
-                        <a href="www.facebook.com/profile.php?id=61597841498233" target="_blank" rel="noopener noreferrer">
+                        <a href="https://www.facebook.com/profile.php?id=61597841498233" target="_blank" rel="noopener noreferrer">
                             <FontAwesomeIcon icon={faFacebookF} />
                         </a>
                         <a href="https://www.instagram.com/shakespearecraiova/" target="_blank" rel="noopener noreferrer">
