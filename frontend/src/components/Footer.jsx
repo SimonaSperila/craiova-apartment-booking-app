@@ -23,7 +23,7 @@ function Footer() {
                         <a href="https://www.facebook.com/profile.php?id=61597841498233" target="_blank" rel="noopener noreferrer">
                             <FontAwesomeIcon icon={faFacebookF} />
                         </a>
-                        <a href="https://www.instagram.com/shakespearecraiova/" target="_blank" rel="noopener noreferrer">
+                        <a href="https://www.instagram.com/shakespearecentralapartment/" target="_blank" rel="noopener noreferrer">
                             <FontAwesomeIcon icon={faInstagram} />
                         </a>
                     </div>
